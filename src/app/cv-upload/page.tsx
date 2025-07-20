@@ -317,7 +317,6 @@ export default function CVUploadPage() {
             )}
           </div>
 
-          {/* Ancienne section résultats supprimée car nous n'affichons plus que le score */}
         </div>
       </div>
     </div>

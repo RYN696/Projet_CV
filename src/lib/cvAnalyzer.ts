@@ -27,34 +27,36 @@ interface CVAnalysisResult {
 
 export class CVAnalyzer {
   
-  // Analyser un CV PDF en utilisant le script Python
+
   async analyzePDF(pdfBuffer: Buffer): Promise<CVAnalysisResult> {
     try {
-      // Créer un dossier temporaire
+      
       const tempDir = path.join(process.cwd(), 'temp');
       if (!fs.existsSync(tempDir)) {
         fs.mkdirSync(tempDir, { recursive: true });
       }
       
-      // Sauvegarder le PDF temporairement
+     
       const tempFilePath = path.join(tempDir, `temp_${Date.now()}.pdf`);
       fs.writeFileSync(tempFilePath, pdfBuffer);
 
-      // Chemin vers le script Python
+      
       const scriptPath = path.join(process.cwd(), 'scripts', 'cv_analyzer.py');
       
-      // Exécuter le script Python avec sortie JSON
-      const { stdout, stderr } = await execAsync(`python "${scriptPath}" "${tempFilePath}" --json`);
+      // Forcer l'encodage UTF-8 pour la commande Python
+      const { stdout, stderr } = await execAsync(`python "${scriptPath}" "${tempFilePath}" --json`, {
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+      });
       
       if (stderr) {
         console.error('Erreur Python:', stderr);
         throw new Error('Erreur lors de l\'analyse Python');
       }
 
-      // Parser le résultat JSON
+     
       const result = JSON.parse(stdout) as CVAnalysisResult;
 
-      // Nettoyer le fichier temporaire
+   
       fs.unlinkSync(tempFilePath);
 
       return result;
@@ -65,41 +67,25 @@ export class CVAnalyzer {
     }
   }
 
-  // Méthode pour analyser du texte déjà extrait (pour les tests)
+
   async analyzeText(extractedText: string): Promise<CVAnalysisResult> {
     try {
-      // Créer un PDF temporaire avec le texte pour le script Python
-      // ou implémenter une version du script qui accepte du texte direct
+      const scriptPath = path.join(process.cwd(), 'scripts', 'cv_analyzer.py');
       
-      // Pour l'instant, on simule avec une structure avancée
-      const simulatedResult: CVAnalysisResult = {
-        extractedText,
-        analyzedSections: {
-          "PROFIL": ["Étudiant passionné en informatique recherche un stage en développement web avec 2 ans d'expérience pratique"],
-          "LANGUES": ["Français : Langue maternelle", "Anglais : B2 (TOEIC 850)"],
-          "EDUCATION": ["Master en Informatique - Université ESPRIT (2023-2025)", "Licence en Informatique - Université de Tunis (2020-2023)"],
-          "PROJETS ACADÉMIQUES": ["Création d'une plateforme e-commerce avec PHP et MySQL", "Développement d'une application mobile avec Flutter et Firebase"],
-          "COMPÉTENCES TECHNIQUES": ["Langages de programmation : Java, Python, PHP, JavaScript", "Frameworks : Symfony, React, Flutter"],
-          "COMPÉTENCES COMPORTEMENTALES": ["Travail en équipe", "Résolution de problèmes", "Gestion du temps"]
-        },
-        score: 75, // Score calculé selon la nouvelle méthode
-        experienceYears: 2,
-        educationLevel: "master",
-        languages: {
-          "français": "langue maternelle",
-          "anglais": "b2"
-        },
-        technicalSkills: {
-          "java": 4,
-          "python": 4,
-          "php": 3,
-          "javascript": 4,
-          "react": 4,
-          "flutter": 3
-        }
-      };
+      // Utiliser le script Python pour analyser le texte extrait avec encodage UTF-8
+      const { stdout, stderr } = await execAsync(`python "${scriptPath}" dummy --from-text "${extractedText.replace(/"/g, '\\"')}" --json`, {
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+      });
+      
+      if (stderr) {
+        console.error('Erreur Python:', stderr);
+        throw new Error('Erreur lors de l\'analyse Python');
+      }
 
-      return simulatedResult;
+      // Parser le résultat JSON du script Python
+      const result = JSON.parse(stdout) as CVAnalysisResult;
+
+      return result;
 
     } catch (error) {
       console.error('Erreur lors de l\'analyse du texte:', error);

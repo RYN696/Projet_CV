@@ -18,11 +18,10 @@ interface ICV {
   extractedText: string;
   analyzedSections: ICVSection;
   score: number;
-  status: 'pending' | 'analyzed' | 'error';
+  status: 'pending' | 'analyzeé' | 'error';
   fileSize: number;
   mimeType: string;
   adminNote?: string;
-  // Nouvelles propriétés pour le scoring avancé
   experienceYears?: number;
   educationLevel?: string;
   languages?: Record<string, string>;

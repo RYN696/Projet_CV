@@ -5,6 +5,9 @@ import pdfplumber
 import re
 from typing import Dict, List
 import json
+import io
+sys.stdout = io.TextIOWrapper(sys.stdout.detach(), encoding='utf-8')
+sys.stderr = io.TextIOWrapper(sys.stderr.detach(), encoding='utf-8')
 
 
 def extract_text_from_pdf(pdf_path):
@@ -29,7 +32,7 @@ def extract_text_from_pdf(pdf_path):
                 if page_text and page_text.strip():
                     full_text += page_text + "\n"
                 else:
-                    print(f"⚠️  La page {page_num + 1} ne contient pas de texte extractible.")
+                    print(f"ATTENTION: La page {page_num + 1} ne contient pas de texte extractible.")
             
             return full_text.strip()
             
@@ -156,7 +159,7 @@ def extract_technical_skills_level(text: str) -> Dict[str, int]:
         'react native': 3
     }
     
-    # Bases de données
+  
     databases = {
         'mysql': 3,
         'postgresql': 3,
@@ -167,7 +170,7 @@ def extract_technical_skills_level(text: str) -> Dict[str, int]:
         'elasticsearch': 2
     }
     
-    # Technologies cloud
+ 
     cloud_tech = {
         'aws': 4,
         'azure': 3,
@@ -190,7 +193,7 @@ def calculate_advanced_score(cv_data: Dict[str, List[str]], extracted_text: str)
     """Calculer un score avancé basé sur la qualité des éléments"""
     score = 0
     
-    # 1. EXPÉRIENCE (30 points max)
+
     experience_years = extract_experience_years(extracted_text)
     if experience_years >= 5:
         score += 30
@@ -201,7 +204,7 @@ def calculate_advanced_score(cv_data: Dict[str, List[str]], extracted_text: str)
     elif experience_years > 0:
         score += 10
     
-    # 2. ÉDUCATION (25 points max)
+ 
     education_level = extract_education_level(extracted_text)
     education_scores = {
         'doctorat': 25, 'phd': 25,
@@ -212,12 +215,12 @@ def calculate_advanced_score(cv_data: Dict[str, List[str]], extracted_text: str)
     }
     score += education_scores.get(education_level, 0)
     
-    # 3. COMPÉTENCES TECHNIQUES (20 points max)
+  
     tech_skills = extract_technical_skills_level(extracted_text)
     tech_score = min(sum(tech_skills.values()), 20)
     score += tech_score
     
-    # 4. LANGUES (15 points max)
+ 
     languages = extract_language_level(extracted_text)
     language_score = 0
     level_scores = {
@@ -241,12 +244,12 @@ def calculate_advanced_score(cv_data: Dict[str, List[str]], extracted_text: str)
     
     score += min(language_score, 15)
     
-    # 5. PROJETS (10 points max)
+ 
     if "PROJETS ACADÉMIQUES" in cv_data:
         projects = cv_data["PROJETS ACADÉMIQUES"]
         project_score = 0
         for project in projects:
-            # Bonus pour projets complexes
+            
             if any(tech in project.lower() for tech in ['api', 'base de données', 'full-stack', 'microservices']):
                 project_score += 3
             elif any(tech in project.lower() for tech in ['web', 'mobile', 'application']):
@@ -330,13 +333,88 @@ def analyze_cv_content(text: str) -> Dict[str, List[str]]:
     return cleaned_sections
 
 
+def analyze_from_extracted_text(text: str) -> Dict:
+    """Analyser un CV à partir de texte déjà extrait"""
+    try:
+        cv_data = analyze_cv_content(text)
+        advanced_score = calculate_advanced_score(cv_data, text)
+        
+        return {
+            "success": True,
+            "extractedText": text,
+            "analyzedSections": cv_data,
+            "score": advanced_score,
+            "experienceYears": extract_experience_years(text),
+            "educationLevel": extract_education_level(text),
+            "languages": extract_language_level(text),
+            "technicalSkills": extract_technical_skills_level(text)
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"Erreur lors de l'analyse: {str(e)}"
+        }
+
+
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python cv_analyzer.py <fichier.pdf> [--json]")
+        print("Usage: python cv_analyzer.py <fichier.pdf> [--json] [--from-text <texte>]")
         sys.exit(1)
     
+    
+    if "--from-text" in sys.argv:
+        text_index = sys.argv.index("--from-text") + 1
+        if text_index >= len(sys.argv):
+            print("Erreur: --from-text nécessite un texte")
+            sys.exit(1)
+        
+        extracted_text = sys.argv[text_index]
+        output_json = "--json" in sys.argv
+        
+        result = analyze_from_extracted_text(extracted_text)
+        
+        if not result.get("success", False):
+            print(f"Erreur: {result.get('error')}")
+            sys.exit(1)
+        
+        cv_data = result["analyzedSections"]
+        advanced_score = result["score"]
+        
+        if output_json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"\nSCORE GLOBAL: {advanced_score}/100")
+            print("="*70)
+            
+            for section, content in cv_data.items():
+                print(f"\n{section}")
+                print("-" * 70)
+                
+                for item in content:
+                    if len(item) > 65:
+                        words = item.split()
+                        current_line = ""
+                        for word in words:
+                            if len(current_line + word) <= 65:
+                                current_line += word + " "
+                            else:
+                                if current_line.strip():
+                                    print(f"   • {current_line.strip()}")
+                                    current_line = word + " "
+                                else:
+                                    print(f"   • {word}")
+                                    current_line = ""
+                        if current_line.strip():
+                            print(f"   • {current_line.strip()}")
+                    else:
+                        print(f"   • {item}")
+            
+            print("\n" + "="*70)
+        return
+    
+    
     pdf_path = sys.argv[1]
-    output_json = len(sys.argv) > 2 and sys.argv[2] == "--json"
+    output_json = "--json" in sys.argv
     
     extracted_text = extract_text_from_pdf(pdf_path)
     
@@ -345,7 +423,7 @@ def main():
         advanced_score = calculate_advanced_score(cv_data, extracted_text)
         
         if output_json:
-            # Sortie JSON pour l'intégration avec Node.js
+           
             result = {
                 "extractedText": extracted_text,
                 "analyzedSections": cv_data,
@@ -357,12 +435,12 @@ def main():
             }
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
-            # Affichage normal
-            print(f"\n🎯 SCORE GLOBAL: {advanced_score}/100")
+            
+            print(f"\nSCORE GLOBAL: {advanced_score}/100")
             print("="*70)
             
             for section, content in cv_data.items():
-                print(f"\n📋 {section}")
+                print(f"\n{section}")
                 print("-" * 70)
                 
                 for item in content:

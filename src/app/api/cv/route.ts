@@ -23,42 +23,41 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Aucun fichier fourni' }, { status: 400 });
     }
 
-    // Vérifier que c'est un PDF
+    
     if (file.type !== 'application/pdf') {
       return NextResponse.json({ error: 'Seuls les fichiers PDF sont acceptés' }, { status: 400 });
     }
 
-    // Vérifier la taille du fichier (max 10MB)
     if (file.size > 10 * 1024 * 1024) {
       return NextResponse.json({ error: 'Le fichier est trop volumineux (max 10MB)' }, { status: 400 });
     }
 
-    // Obtenir l'utilisateur
+    
     const user = await User.findOne({ email: session.user.email });
     if (!user) {
       return NextResponse.json({ error: 'Utilisateur non trouvé' }, { status: 404 });
     }
 
-    // Vérifier si l'utilisateur a déjà un CV et le supprimer
+    
     const existingCV = await CV.findOne({ userId: user._id });
     if (existingCV) {
       await CV.deleteOne({ _id: existingCV._id });
     }
 
-    // Convertir le fichier en buffer
+    
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Analyser le CV avec le script Python
+   
     const analyzer = new CVAnalyzer();
     let analysisResult;
     
     try {
-      // Utiliser le vrai script Python
+      
       analysisResult = await analyzer.analyzePDF(buffer);
     } catch (error) {
       console.error('Erreur script Python:', error);
-      // Fallback sur l'analyse simulée avec scoring avancé
+     
       const simulatedText = `
       PROFIL
       Étudiant passionné en informatique recherche un stage en développement web avec 2 ans d'expérience pratique.
@@ -89,10 +88,8 @@ export async function POST(request: NextRequest) {
       analysisResult = await analyzer.analyzeText(simulatedText);
     }
 
-    // Générer un nom de fichier unique
     const filename = `cv_${user._id}_${Date.now()}.pdf`;
 
-    // Sauvegarder les informations du CV avec les nouveaux champs
     const cvRecord = new CV({
       userId: user._id,
       filename: filename,
@@ -111,8 +108,7 @@ export async function POST(request: NextRequest) {
 
     await cvRecord.save();
 
-    // Pour les utilisateurs normaux, on ne retourne que la note
-    // Pour les admins, on retourne tous les détails
+   
     const isAdmin = user.role === 'admin';
     
     if (isAdmin) {
@@ -158,7 +154,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Utilisateur non trouvé' }, { status: 404 });
     }
 
-    // Récupérer le CV de l'utilisateur (un seul)
+    
     const cv = await CV.findOne({ userId: user._id })
       .select('originalName score status uploadDate'); // Seulement les champs nécessaires
 
@@ -195,7 +191,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'ID du CV requis' }, { status: 400 });
     }
 
-    // Supprimer le CV
+   
     const deletedCV = await CV.findByIdAndDelete(cvId);
     
     if (!deletedCV) {
